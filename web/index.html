@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="bn" data-lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="NetOut মুভি অ্যাপ লঞ্চার ও PWA — কাস্টম URL, মিরর সুইচার, ফুলস্ক্রিন ভিউ, বাংলা ও ইংরেজি সাপোর্ট এবং Android WebView APK সহ।" />
+  <meta name="theme-color" content="#090a0d" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="NetOut" />
+
+  <title>NetOut — Movie App &amp; Launcher</title>
+
+  <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+  <link rel="manifest" href="./manifest.json" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Launcher Shell -->
+  <div id="launcher-shell" class="shell">
+    <header class="topbar" id="topbar">
+      <div class="topbar-inner">
+        <a href="#top" class="brand" id="brand-link" aria-label="NetOut Home">
+          <img src="./icons/icon-192.png" alt="NetOut Logo" class="brand-logo" width="36" height="36" />
+          <span class="brand-wordmark">Net<span>Out</span></span>
+        </a>
+
+        <nav class="topbar-actions" aria-label="App Controls">
+          <button type="button" class="btn-ghost" id="btn-install" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
+            <span data-i18n="installBtn">ইনস্টল</span>
+          </button>
+
+          <button type="button" class="btn-ghost" id="btn-open-settings" aria-haspopup="dialog" aria-controls="settings-modal">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 100-6 3 3 0 000 6z"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+            <span data-i18n="settingsBtn">সেটিংস</span>
+          </button>
+
+          <button type="button" class="lang-toggle" id="btn-lang-toggle" aria-label="Switch language">
+            <span class="lang-opt" data-lang-choice="bn">বাংলা</span>
+            <span class="lang-opt" data-lang-choice="en">EN</span>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main id="top">
+      <!-- Cinematic Hero -->
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-media" aria-hidden="true">
+          <img src="./icons/hero-banner.jpg" alt="" class="hero-img" />
+          <div class="hero-vignette"></div>
+        </div>
+
+        <div class="container hero-content">
+          <p class="hero-source" id="hero-active-source">
+            <span class="dot-status" aria-hidden="true"></span>
+            <span data-i18n="activeHostLabel">সক্রিয় সাইট:</span>
+            <code id="active-host-text">netout.pages.dev</code>
+          </p>
+
+          <h1 id="hero-title" class="hero-title" data-i18n="heroTitle">
+            আপনার পছন্দের মুভি, সিরিজ ও অ্যানিমে — এক জায়গায়
+          </h1>
+
+          <p class="hero-lead" data-i18n="heroLead">
+            NetOut সাইটটির জন্য একটি দ্রুত, ডার্ক-সিনেমা লঞ্চার ও PWA অ্যাপ। মিরর পরিবর্তন, কাস্টম URL সংরক্ষণ, ফুলস্ক্রিন ভিউ এবং বাংলা ও ইংরেজি সাপোর্টসহ।
+          </p>
+
+          <div class="hero-cta-row">
+            <button type="button" class="btn-primary" id="btn-launch-viewer">
+              <svg viewBox="0 0 24 24" class="fill-icon" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+              <span data-i18n="openInAppBtn">অ্যাপে খুলুন</span>
+            </button>
+
+            <a href="https://netout.pages.dev" target="_blank" rel="noopener noreferrer" class="btn-secondary" id="btn-launch-external">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/></svg>
+              <span data-i18n="openBrowserBtn">সরাসরি ব্রাউজারে</span>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- Quick Destinations -->
+      <section class="section" aria-labelledby="sections-heading">
+        <div class="container">
+          <div class="section-head">
+            <h2 id="sections-heading" data-i18n="quickNavTitle">দ্রুত নেভিগেশন</h2>
+            <p class="section-sub" data-i18n="quickNavSub">নির্বাচিত মিররের নির্দিষ্ট সেকশন সরাসরি খুলুন</p>
+          </div>
+
+          <div class="dest-grid" id="dest-grid">
+            <button type="button" class="dest-card" data-path="/">
+              <span class="dest-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-7h-6v7H4a1 1 0 01-1-1v-9.5z"/></svg>
+              </span>
+              <span class="dest-title" data-i18n="navHome">হোম</span>
+              <span class="dest-path">/</span>
+            </button>
+
+            <button type="button" class="dest-card" data-path="/movies">
+              <span class="dest-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M7 4v16M17 4v16M2 9h5M2 15h5M17 9h5M17 15h5M7 12h10"/></svg>
+              </span>
+              <span class="dest-title" data-i18n="navMovies">মুভিজ</span>
+              <span class="dest-path">/movies</span>
+            </button>
+
+            <button type="button" class="dest-card" data-path="/browse">
+              <span class="dest-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+              </span>
+              <span class="dest-title" data-i18n="navBrowse">ব্রাউজ</span>
+              <span class="dest-path">/browse</span>
+            </button>
+
+            <button type="button" class="dest-card" data-path="/search">
+              <span class="dest-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+              </span>
+              <span class="dest-title" data-i18n="navSearch">খুঁজুন</span>
+              <span class="dest-path">/search</span>
+            </button>
+
+            <button type="button" class="dest-card" data-path="/my-list">
+              <span class="dest-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M6 3h12a1 1 0 011 1v17l-7-4-7 4V4a1 1 0 011-1z"/></svg>
+              </span>
+              <span class="dest-title" data-i18n="navMyList">মাই লিস্ট</span>
+              <span class="dest-path">/my-list</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Mirror Switcher -->
+      <section class="section" aria-labelledby="mirrors-heading">
+        <div class="container">
+          <div class="section-head row-between">
+            <div>
+              <h2 id="mirrors-heading" data-i18n="mirrorsTitle">মিরর ও কাস্টম URL</h2>
+              <p class="section-sub" data-i18n="mirrorsSub">একটি ডোমেইন ডাউন থাকলে সহজেই অন্য মিররে সুইচ করুন</p>
+            </div>
+            <button type="button" class="btn-outline" id="btn-add-mirror-open">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+              <span data-i18n="addUrlBtn">নতুন URL যোগ করুন</span>
+            </button>
+          </div>
+
+          <div class="mirror-list" id="mirror-list" role="radiogroup" aria-labelledby="mirrors-heading"></div>
+        </div>
+      </section>
+
+      <!-- Android Companion + Safety Notes -->
+      <section class="section section-bottom" aria-labelledby="android-heading">
+        <div class="container split-grid">
+          <article class="surface-panel">
+            <div class="panel-head">
+              <h2 id="android-heading" data-i18n="androidTitle">Android APK সংস্করণ</h2>
+              <span class="label-subtle">Android 7.0+</span>
+            </div>
+            <p class="panel-copy" data-i18n="androidDesc">
+              ব্রাউজারে অনেক সাইট iframe এমবেড ব্লক করে। সর্বোত্তম অভিজ্ঞতার জন্য প্রজেক্টের সাথে থাকা নেটিভ Android WebView APK ব্যবহার করুন:
+            </p>
+            <ul class="feature-list">
+              <li data-i18n="featBack">হার্ডওয়্যার ব্যাক বাটন ও রিফ্রেশ টুলবার</li>
+              <li data-i18n="featFullscreen">অটো ল্যান্ডস্কেপ ফুলস্ক্রিন ভিডিও সাপোর্ট</li>
+              <li data-i18n="featGuard">অবাঞ্ছিত পপআপ ও অ্যাড-রিডাইরেক্ট সুরক্ষা</li>
+              <li data-i18n="featUrl">ইন-অ্যাপ URL ও মিরর পরিবর্তন সুবিধা</li>
+            </ul>
+            <div class="panel-actions">
+              <a
+                href="https://github.com/Mahamud-bd/NetOut-App/releases/download/v1.0.0/NetOut-Movie-App-v1.0.0.apk"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="btn-primary"
+                id="btn-download-apk"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
+                <span data-i18n="downloadApkBtn">APK ডাউনলোড (v1.0.0)</span>
+              </a>
+            </div>
+          </article>
+
+          <article class="surface-panel surface-warn">
+            <div class="panel-head">
+              <h2 data-i18n="safetyTitle">নিরাপত্তা ও ব্যবহার নোট</h2>
+              <span class="label-amber" data-i18n="safetyBadge">সতর্কতা</span>
+            </div>
+            <p class="panel-copy" data-i18n="safetyDesc1">
+              NetOut একটি থার্ড-পার্টি ওয়েবসাইট। ব্রাউজার দিয়ে এমবেড মোডে ওপেন করলে কিছু সাইট নিরাপত্তার কারণে সরাসরি iframe লোড হতে দেয় না—তখন উপরের “সরাসরি ব্রাউজারে” বাটন ব্যবহার করুন।
+            </p>
+            <p class="panel-copy" data-i18n="safetyDesc2">
+              অপরিচিত পপআপ, ডাউনলোড বা লগইন প্রম্পটে ব্যক্তিগত তথ্য দেবেন না। অ্যাপটি শুধুমাত্র HTTPS লিংক অগ্রাধিকার দেয় এবং পপআপ গার্ড সক্রিয় রাখে।
+            </p>
+            <label class="toggle-row" for="toggle-popup-guard">
+              <span class="toggle-text">
+                <strong data-i18n="popupGuardLabel">ফ্রেম পপআপ গার্ড</strong>
+                <small data-i18n="popupGuardDesc">এমবেড ভিউতে অবাঞ্ছিত পপআপ ও টপ-নেভিগেশন ব্লক রাখুন</small>
+              </span>
+              <input type="checkbox" id="toggle-popup-guard" class="switch-input" checked />
+              <span class="switch-ui" aria-hidden="true"></span>
+            </label>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="container footer-inner">
+        <p data-i18n="footerNote">NetOut Launcher — একটি কাস্টমাইজেবল মুভি অ্যাপ শেল (বাংলা ও English)।</p>
+        <p class="footer-meta">v1.0.0</p>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Fullscreen Embedded Viewer Shell -->
+  <section id="viewer-shell" class="viewer-shell" hidden aria-label="Embedded Viewer">
+    <div class="viewer-toolbar">
+      <div class="viewer-left">
+        <button type="button" class="icon-btn" id="btn-viewer-back" title="Back to launcher">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+        </button>
+        <button type="button" class="icon-btn" id="btn-viewer-refresh" title="Refresh">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/></svg>
+        </button>
+        <div class="viewer-url-bar">
+          <svg viewBox="0 0 24 24" aria-hidden="true" class="lock-icon"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+          <span id="viewer-current-url">https://netout.pages.dev</span>
+        </div>
+      </div>
+
+      <div class="viewer-right">
+        <button type="button" class="icon-btn" id="btn-viewer-mirror" title="Switch mirror">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+        </button>
+        <button type="button" class="icon-btn" id="btn-viewer-fullscreen" title="Fullscreen">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 00-2 2v3m18 0V5a2 2 0 00-2-2h-3m0 18h3a2 2 0 002-2v-3M3 16v3a2 2 0 002 2h3"/></svg>
+        </button>
+        <a href="https://netout.pages.dev" target="_blank" rel="noopener noreferrer" class="btn-viewer-ext" id="btn-viewer-external">
+          <span data-i18n="openExternalShort">নতুন ট্যাব</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/></svg>
+        </a>
+      </div>
+    </div>
+
+    <div class="viewer-hint" id="viewer-hint">
+      <span data-i18n="viewerHintText">যদি পেজটি সাদা থাকে বা লোড না হয়, তবে সাইটটি iframe ব্লক করেছে — “নতুন ট্যাব” বা Android APK ব্যবহার করুন।</span>
+      <button type="button" class="hint-dismiss" id="btn-dismiss-hint" aria-label="Dismiss">&times;</button>
+    </div>
+
+    <div class="viewer-frame-wrap">
+      <div class="viewer-loader" id="viewer-loader">
+        <div class="spinner" aria-hidden="true"></div>
+        <span data-i18n="loadingText">লোড হচ্ছে...</span>
+      </div>
+      <iframe
+        id="viewer-iframe"
+        title="NetOut Viewer"
+        allow="fullscreen; autoplay; encrypted-media; picture-in-picture"
+        referrerpolicy="no-referrer"
+      ></iframe>
+    </div>
+  </section>
+
+  <!-- Settings & Custom URL Modal -->
+  <div id="settings-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="modal-title" data-i18n="settingsModalTitle">অ্যাপ সেটিংস ও URL</h2>
+        <button type="button" class="icon-btn" id="btn-close-settings" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <form id="add-url-form" class="modal-form">
+        <label for="input-url-label" class="field-label" data-i18n="labelName">নাম (ঐচ্ছিক)</label>
+        <input type="text" id="input-url-label" class="text-input" placeholder="e.g. My NetOut Mirror" maxlength="40" />
+
+        <label for="input-url-value" class="field-label" data-i18n="labelUrl">ওয়েবসাইট URL (https://)</label>
+        <input type="url" id="input-url-value" class="text-input" placeholder="https://netout.pages.dev" required />
+        <p class="field-error" id="url-error" hidden></p>
+
+        <button type="submit" class="btn-primary btn-full" id="btn-save-url" data-i18n="saveUrlBtn">সংরক্ষণ ও সক্রিয় করুন</button>
+      </form>
+
+      <div class="modal-divider"></div>
+
+      <div class="modal-setting-group">
+        <label class="toggle-row" for="toggle-open-direct">
+          <span class="toggle-text">
+            <strong data-i18n="directModeLabel">ডিফল্টভাবে নতুন ট্যাবে খুলুন</strong>
+            <small data-i18n="directModeDesc">iframe এড়িয়ে সবসময় ফুল ব্রাউজার ট্যাবে ওপেন হবে</small>
+          </span>
+          <input type="checkbox" id="toggle-open-direct" class="switch-input" />
+          <span class="switch-ui" aria-hidden="true"></span>
+        </label>
+
+        <button type="button" class="btn-reset" id="btn-reset-defaults" data-i18n="resetBtn">ডিফল্ট মিরর ফিরিয়ে আনুন</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

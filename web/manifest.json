@@ -1,0 +1,33 @@
+{
+  "name": "NetOut Movie Hub",
+  "short_name": "NetOut",
+  "description": "Bilingual movie launcher & configurable WebView companion app for NetOut (Movies, TV Shows, Anime & Dramas).",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#090a0d",
+  "theme_color": "#090a0d",
+  "lang": "bn",
+  "categories": ["entertainment", "movies"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

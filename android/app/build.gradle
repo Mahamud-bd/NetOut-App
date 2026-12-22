@@ -1,0 +1,32 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.netout.wrapper'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.netout.wrapper'
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '1.0.0'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    // Zero external dependencies required — uses pure Android SDK (API 24+) WebView,
+    // ensuring ultra-fast builds, tiny APK size, and full offline compilation support.
+}

@@ -1,0 +1,657 @@
+package com.netout.wrapper;
+
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.content.pm.ActivityInfo;
+import android.graphics.Bitmap;
+import android.net.Uri;
+import android.net.http.SslError;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Message;
+import android.text.InputType;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.webkit.CookieManager;
+import android.webkit.SslErrorHandler;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.ImageButton;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+import android.widget.Toast;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
+
+import java.util.List;
+
+/**
+ * Configurable bilingual (Bangla / English) Android WebView wrapper for NetOut.
+ * Features: mirror switcher, custom HTTPS URLs, fullscreen HTML5 video with
+ * landscape rotation, popup/redirect guard, strict SSL handling, offline recovery,
+ * and collapsible top navigation bar.
+ */
+public class MainActivity extends Activity {
+    private static final String DESKTOP_UA =
+            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
+
+    private PrefsManager prefs;
+    private String defaultUserAgent;
+
+    private LinearLayout toolbar;
+    private View toolbarDivider;
+    private ImageButton btnShowToolbar;
+    private TextView tvHost;
+    private ProgressBar progressBar;
+    private WebView webView;
+    private LinearLayout errorOverlay;
+    private TextView tvErrorTitle;
+    private TextView tvErrorDesc;
+    private Button btnRetry;
+    private Button btnErrorMirror;
+    private FrameLayout fullscreenContainer;
+
+    private View customVideoView;
+    private WebChromeClient.CustomViewCallback customViewCallback;
+    private long lastBackPressMs = 0L;
+    private boolean pageHadError = false;
+    private OnBackInvokedCallback backInvokedCallback;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_main);
+
+        prefs = new PrefsManager(this);
+
+        toolbar = findViewById(R.id.toolbar);
+        toolbarDivider = findViewById(R.id.toolbar_divider);
+        btnShowToolbar = findViewById(R.id.btn_show_toolbar);
+        tvHost = findViewById(R.id.tv_host);
+        progressBar = findViewById(R.id.progress_bar);
+        webView = findViewById(R.id.webview);
+        errorOverlay = findViewById(R.id.error_overlay);
+        tvErrorTitle = findViewById(R.id.tv_error_title);
+        tvErrorDesc = findViewById(R.id.tv_error_desc);
+        btnRetry = findViewById(R.id.btn_retry);
+        btnErrorMirror = findViewById(R.id.btn_error_mirror);
+        fullscreenContainer = findViewById(R.id.fullscreen_container);
+
+        ImageButton btnBack = findViewById(R.id.btn_back);
+        ImageButton btnHome = findViewById(R.id.btn_home);
+        LinearLayout urlPill = findViewById(R.id.url_pill);
+        ImageButton btnRefresh = findViewById(R.id.btn_refresh);
+        ImageButton btnMenu = findViewById(R.id.btn_menu);
+
+        btnBack.setOnClickListener(v -> handleBackNavigation());
+        btnHome.setOnClickListener(v -> loadUrl(prefs.getActiveUrl()));
+        urlPill.setOnClickListener(v -> showMirrorDialog());
+        btnRefresh.setOnClickListener(v -> reloadCurrent());
+        btnMenu.setOnClickListener(v -> showSettingsMenu());
+        btnShowToolbar.setOnClickListener(v -> showSettingsMenu());
+        btnRetry.setOnClickListener(v -> reloadCurrent());
+        btnErrorMirror.setOnClickListener(v -> showMirrorDialog());
+
+        setupWebView();
+        applyToolbarVisibility();
+        applyLocalizedTexts();
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            backInvokedCallback = this::handleBackNavigation;
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                    backInvokedCallback
+            );
+        }
+
+        if (savedInstanceState != null) {
+            webView.restoreState(savedInstanceState);
+        } else {
+            loadUrl(prefs.getActiveUrl());
+        }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private void setupWebView() {
+        WebSettings settings = webView.getSettings();
+        defaultUserAgent = settings.getUserAgentString();
+
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setDatabaseEnabled(true);
+        settings.setMediaPlaybackRequiresUserGesture(false);
+        settings.setLoadWithOverviewMode(true);
+        settings.setUseWideViewPort(true);
+        settings.setSupportZoom(true);
+        settings.setBuiltInZoomControls(true);
+        settings.setDisplayZoomControls(false);
+        settings.setSupportMultipleWindows(true);
+        settings.setJavaScriptCanOpenWindowsAutomatically(false);
+        // Security hardening
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+
+        applyUserAgent();
+
+        CookieManager.getInstance().setAcceptCookie(true);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true);
+
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                if (uri == null) return true;
+                String scheme = uri.getScheme();
+                if (!"https".equalsIgnoreCase(scheme)) {
+                    if ("http".equalsIgnoreCase(scheme)) {
+                        toast(t("শুধুমাত্র HTTPS লিংক সমর্থিত", "Only HTTPS links are allowed inside the app"));
+                    }
+                    return true;
+                }
+
+                if (request.isForMainFrame() && prefs.isPopupGuardEnabled()) {
+                    String targetHost = uri.getHost();
+                    if (targetHost != null && !isTrustedHost(targetHost)) {
+                        promptExternalNavigation(uri.toString(), targetHost);
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            @Override
+            public void onPageStarted(WebView view, String url, Bitmap favicon) {
+                pageHadError = false;
+                updateHostLabel(url);
+                progressBar.setVisibility(View.VISIBLE);
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                progressBar.setVisibility(View.GONE);
+                updateHostLabel(url);
+                if (!pageHadError) {
+                    errorOverlay.setVisibility(View.GONE);
+                    webView.setVisibility(View.VISIBLE);
+                }
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                if (request.isForMainFrame()) {
+                    pageHadError = true;
+                    showErrorScreen(error.getDescription() != null
+                            ? error.getDescription().toString()
+                            : "");
+                }
+            }
+
+            @Override
+            public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
+                // Strictly cancel untrusted SSL connections — never bypass certificate errors.
+                handler.cancel();
+                pageHadError = true;
+                showErrorScreen(t(
+                        "নিরাপদ SSL সংযোগ যাচাই করা যায়নি।",
+                        "Could not verify a secure SSL connection."
+                ));
+            }
+        });
+
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onProgressChanged(WebView view, int newProgress) {
+                if (newProgress >= 100) {
+                    progressBar.setVisibility(View.GONE);
+                } else {
+                    progressBar.setVisibility(View.VISIBLE);
+                    progressBar.setProgress(newProgress);
+                }
+            }
+
+            @Override
+            public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
+                if (prefs.isPopupGuardEnabled()) {
+                    toast(t("অবাঞ্ছিত পপআপ ব্লক করা হয়েছে", "Unwanted popup blocked"));
+                    return false;
+                }
+                WebView.HitTestResult result = view.getHitTestResult();
+                String extra = result != null ? result.getExtra() : null;
+                if (extra != null && extra.startsWith("https://")) {
+                    loadUrl(extra);
+                }
+                return false;
+            }
+
+            @Override
+            public void onShowCustomView(View view, CustomViewCallback callback) {
+                if (customVideoView != null) {
+                    callback.onCustomViewHidden();
+                    return;
+                }
+                customVideoView = view;
+                customViewCallback = callback;
+                fullscreenContainer.addView(
+                        view,
+                        new FrameLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT
+                        )
+                );
+                fullscreenContainer.setVisibility(View.VISIBLE);
+                webView.setVisibility(View.GONE);
+                toolbar.setVisibility(View.GONE);
+                toolbarDivider.setVisibility(View.GONE);
+                btnShowToolbar.setVisibility(View.GONE);
+                setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+                setSystemBarsHidden(true);
+            }
+
+            @Override
+            public void onHideCustomView() {
+                exitFullscreenVideo();
+            }
+        });
+
+        webView.setDownloadListener((url, userAgent, contentDisposition, mimetype, contentLength) -> {
+            if (url == null || !url.startsWith("https://")) return;
+            new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                    .setTitle(t("ডাউনলোড নিশ্চিত করুন", "External Download"))
+                    .setMessage(t(
+                            "এই ফাইলটি ব্রাউজারে খুলতে চান?\n" + url,
+                            "Open this download link in your browser?\n" + url
+                    ))
+                    .setPositiveButton(t("খুলুন", "Open"), (d, w) -> openExternal(url))
+                    .setNegativeButton(t("বাতিল", "Cancel"), null)
+                    .show();
+        });
+    }
+
+    private boolean isTrustedHost(String candidateHost) {
+        String lower = candidateHost.toLowerCase();
+        List<PrefsManager.Mirror> mirrors = prefs.getMirrors();
+        for (PrefsManager.Mirror m : mirrors) {
+            String host = PrefsManager.extractHost(m.url).toLowerCase();
+            if (lower.equals(host) || lower.endsWith("." + host)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void promptExternalNavigation(String url, String host) {
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(t("বাইরের লিংক সতর্কতা", "External Link Guard"))
+                .setMessage(t(
+                        "পপআপ গার্ড একটি বাইরের ডোমেইন আটকেছে:\n" + host + "\n\nআপনি কি ব্রাউজারে খুলতে চান?",
+                        "Popup Guard paused navigation to an external site:\n" + host + "\n\nOpen it in your browser?"
+                ))
+                .setPositiveButton(t("ব্রাউজারে খুলুন", "Open Browser"), (d, w) -> openExternal(url))
+                .setNegativeButton(t("থাকুন", "Stay Here"), null)
+                .show();
+    }
+
+    private void exitFullscreenVideo() {
+        if (customVideoView == null) return;
+        fullscreenContainer.removeView(customVideoView);
+        fullscreenContainer.setVisibility(View.GONE);
+        customVideoView = null;
+        if (customViewCallback != null) {
+            customViewCallback.onCustomViewHidden();
+            customViewCallback = null;
+        }
+        webView.setVisibility(pageHadError ? View.GONE : View.VISIBLE);
+        applyToolbarVisibility();
+        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+        setSystemBarsHidden(false);
+    }
+
+    private void setSystemBarsHidden(boolean hide) {
+        Window window = getWindow();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            WindowInsetsController controller = window.getInsetsController();
+            if (controller != null) {
+                if (hide) {
+                    controller.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+                    controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                } else {
+                    controller.show(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+                }
+            }
+        } else {
+            View decor = window.getDecorView();
+            if (hide) {
+                decor.setSystemUiVisibility(
+                        View.SYSTEM_UI_FLAG_FULLSCREEN
+                                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                                | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                );
+            } else {
+                decor.setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
+            }
+        }
+    }
+
+    private void applyToolbarVisibility() {
+        boolean visible = prefs.isToolbarVisible();
+        toolbar.setVisibility(visible ? View.VISIBLE : View.GONE);
+        toolbarDivider.setVisibility(visible ? View.VISIBLE : View.GONE);
+        btnShowToolbar.setVisibility(visible ? View.GONE : View.VISIBLE);
+    }
+
+    private void applyUserAgent() {
+        WebSettings settings = webView.getSettings();
+        settings.setUserAgentString(prefs.isDesktopMode() ? DESKTOP_UA : defaultUserAgent);
+    }
+
+    private void applyLocalizedTexts() {
+        updateHostLabel(webView.getUrl() != null ? webView.getUrl() : prefs.getActiveUrl());
+        tvErrorTitle.setText(t("পেজটি লোড হয়নি", "Unable to load page"));
+        tvErrorDesc.setText(t(
+                "ইন্টারনেট সংযোগ পরীক্ষা করুন অথবা অন্য একটি মিরর নির্বাচন করুন।",
+                "Check your internet connection or try switching to another mirror."
+        ));
+        btnRetry.setText(t("আবার চেষ্টা করুন", "Retry"));
+        btnErrorMirror.setText(t("মিরর পরিবর্তন", "Switch Mirror"));
+    }
+
+    private void updateHostLabel(String url) {
+        tvHost.setText(PrefsManager.extractHost(url != null ? url : prefs.getActiveUrl()));
+    }
+
+    private void loadUrl(String url) {
+        pageHadError = false;
+        errorOverlay.setVisibility(View.GONE);
+        webView.setVisibility(View.VISIBLE);
+        updateHostLabel(url);
+        webView.loadUrl(url);
+    }
+
+    private void reloadCurrent() {
+        pageHadError = false;
+        errorOverlay.setVisibility(View.GONE);
+        webView.setVisibility(View.VISIBLE);
+        String current = webView.getUrl();
+        if (current == null || current.isEmpty() || "about:blank".equals(current)) {
+            loadUrl(prefs.getActiveUrl());
+        } else {
+            webView.reload();
+        }
+    }
+
+    private void showErrorScreen(String detail) {
+        webView.setVisibility(View.GONE);
+        progressBar.setVisibility(View.GONE);
+        errorOverlay.setVisibility(View.VISIBLE);
+        if (detail != null && !detail.isEmpty()) {
+            tvErrorDesc.setText(t(
+                    "সংযোগ সমস্যা: " + detail + "\nঅন্য মিরর চেষ্টা করতে পারেন।",
+                    "Connection issue: " + detail + "\nYou can try another mirror."
+            ));
+        }
+    }
+
+    private void showSettingsMenu() {
+        String[] items = new String[]{
+                t("মিরর ও কাস্টম URL", "Mirrors & Custom URL"),
+                t("দ্রুত সেকশন (Movies / Search / My List)", "Quick Sections (Movies / Search / My List)"),
+                t("ভাষা: বাংলা → English", "Language: English → বাংলা"),
+                (prefs.isPopupGuardEnabled() ? "✓ " : "○ ") + t("পপআপ ও রিডাইরেক্ট গার্ড", "Popup & Redirect Guard"),
+                (prefs.isDesktopMode() ? "✓ " : "○ ") + t("ডেস্কটপ মোড", "Desktop Mode"),
+                prefs.isToolbarVisible()
+                        ? t("টুলবার লুকান (ফুল ভিউ)", "Hide Toolbar (Full View)")
+                        : t("টুলবার দেখান", "Show Toolbar"),
+                t("এক্সটার্নাল ব্রাউজারে খুলুন", "Open in External Browser"),
+                t("লিংক শেয়ার করুন", "Share Current Link"),
+                t("ক্যাশ ও কুকিজ পরিষ্কার করুন", "Clear Cache & Cookies"),
+                t("মিরর মুছে ফেলুন", "Remove Saved Mirror")
+        };
+
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("NetOut")
+                .setItems(items, (dialog, which) -> {
+                    switch (which) {
+                        case 0:
+                            showMirrorDialog();
+                            break;
+                        case 1:
+                            showQuickSectionsDialog();
+                            break;
+                        case 2:
+                            prefs.setLang(prefs.isBangla() ? "en" : "bn");
+                            applyLocalizedTexts();
+                            toast(t("ভাষা পরিবর্তন হয়েছে: বাংলা", "Language switched to English"));
+                            break;
+                        case 3:
+                            boolean nextGuard = !prefs.isPopupGuardEnabled();
+                            prefs.setPopupGuardEnabled(nextGuard);
+                            toast(nextGuard
+                                    ? t("পপআপ গার্ড চালু হয়েছে", "Popup Guard enabled")
+                                    : t("পপআপ গার্ড বন্ধ হয়েছে", "Popup Guard disabled"));
+                            break;
+                        case 4:
+                            prefs.setDesktopMode(!prefs.isDesktopMode());
+                            applyUserAgent();
+                            reloadCurrent();
+                            break;
+                        case 5:
+                            prefs.setToolbarVisible(!prefs.isToolbarVisible());
+                            applyToolbarVisibility();
+                            break;
+                        case 6:
+                            openExternal(getCurrentUrlOrActive());
+                            break;
+                        case 7:
+                            shareLink(getCurrentUrlOrActive());
+                            break;
+                        case 8:
+                            webView.clearCache(true);
+                            CookieManager.getInstance().removeAllCookies(null);
+                            CookieManager.getInstance().flush();
+                            toast(t("ক্যাশ পরিষ্কার হয়েছে", "Cache and cookies cleared"));
+                            reloadCurrent();
+                            break;
+                        case 9:
+                            showRemoveMirrorDialog();
+                            break;
+                    }
+                })
+                .show();
+    }
+
+    private void showRemoveMirrorDialog() {
+        final List<PrefsManager.Mirror> mirrors = prefs.getMirrors();
+        if (mirrors.size() <= 1) {
+            toast(t("অন্তত একটি মিরর থাকতে হবে", "At least one mirror must remain"));
+            return;
+        }
+        String[] labels = new String[mirrors.size()];
+        for (int i = 0; i < mirrors.size(); i++) {
+            labels[i] = mirrors.get(i).name + "\n" + mirrors.get(i).url;
+        }
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(t("কোন মিরর মুছবেন?", "Remove which mirror?"))
+                .setItems(labels, (d, idx) -> {
+                    prefs.removeMirrorAt(idx);
+                    loadUrl(prefs.getActiveUrl());
+                    toast(t("মিরর মুছে ফেলা হয়েছে", "Mirror removed"));
+                })
+                .setNegativeButton(t("বাতিল", "Cancel"), null)
+                .show();
+    }
+
+    private void showQuickSectionsDialog() {
+        final String base = prefs.getActiveUrl();
+        final String[] labels = new String[]{
+                t("হোম ( / )", "Home ( / )"),
+                t("মুভিজ ( /movies )", "Movies ( /movies )"),
+                t("ব্রাউজ ( /browse )", "Browse ( /browse )"),
+                t("খুঁজুন ( /search )", "Search ( /search )"),
+                t("মাই লিস্ট ( /my-list )", "My List ( /my-list )")
+        };
+        final String[] paths = new String[]{"", "/movies", "/browse", "/search", "/my-list"};
+
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(t("দ্রুত সেকশন", "Quick Sections"))
+                .setItems(labels, (d, i) -> loadUrl(base + paths[i]))
+                .show();
+    }
+
+    private void showMirrorDialog() {
+        final List<PrefsManager.Mirror> mirrors = prefs.getMirrors();
+        final String active = prefs.getActiveUrl();
+        String[] labels = new String[mirrors.size()];
+        for (int i = 0; i < mirrors.size(); i++) {
+            PrefsManager.Mirror m = mirrors.get(i);
+            boolean isActive = m.url.equalsIgnoreCase(active);
+            labels[i] = (isActive ? "● " : "○ ") + m.name + "\n" + m.url;
+        }
+
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(t("মিরর নির্বাচন করুন", "Select Mirror"))
+                .setItems(labels, (d, which) -> {
+                    PrefsManager.Mirror chosen = mirrors.get(which);
+                    prefs.setActiveUrl(chosen.url);
+                    loadUrl(chosen.url);
+                    toast(t("মিরর: ", "Mirror: ") + chosen.name);
+                })
+                .setPositiveButton(t("+ নতুন URL", "+ Add URL"), (d, w) -> showAddUrlDialog())
+                .setNeutralButton(t("রিসেট", "Reset"), (d, w) -> {
+                    prefs.resetDefaults();
+                    applyToolbarVisibility();
+                    applyUserAgent();
+                    loadUrl(prefs.getActiveUrl());
+                    toast(t("ডিফল্ট মিরর ফিরিয়ে আনা হয়েছে", "Default mirrors restored"));
+                })
+                .setNegativeButton(t("বন্ধ করুন", "Close"), null)
+                .show();
+    }
+
+    private void showAddUrlDialog() {
+        LinearLayout container = new LinearLayout(this);
+        container.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (18 * getResources().getDisplayMetrics().density);
+        container.setPadding(pad, pad / 2, pad, 0);
+
+        EditText nameInput = new EditText(this);
+        nameInput.setHint(t("নাম (ঐচ্ছিক)", "Label (optional)"));
+        nameInput.setInputType(InputType.TYPE_CLASS_TEXT);
+
+        EditText urlInput = new EditText(this);
+        urlInput.setHint("https://netout.pages.dev");
+        urlInput.setInputType(InputType.TYPE_TEXT_VARIATION_URI);
+
+        container.addView(nameInput);
+        container.addView(urlInput);
+
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(t("কাস্টম HTTPS URL যোগ করুন", "Add Custom HTTPS URL"))
+                .setView(container)
+                .setPositiveButton(t("সংরক্ষণ করুন", "Save"), (d, w) -> {
+                    String normalized = PrefsManager.normalizeHttpsUrl(urlInput.getText().toString());
+                    if (normalized == null) {
+                        toast(t("সঠিক https:// URL দিন", "Please enter a valid https:// URL"));
+                        return;
+                    }
+                    prefs.addCustomMirror(nameInput.getText().toString(), normalized);
+                    loadUrl(normalized);
+                    toast(t("সংরক্ষিত হয়েছে", "Saved & loaded"));
+                })
+                .setNegativeButton(t("বাতিল", "Cancel"), null)
+                .show();
+    }
+
+    private String getCurrentUrlOrActive() {
+        String url = webView.getUrl();
+        if (url != null && url.startsWith("https://")) return url;
+        return prefs.getActiveUrl();
+    }
+
+    private void openExternal(String url) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (Exception e) {
+            toast(t("ব্রাউজার খোলা যায়নি", "Could not open browser"));
+        }
+    }
+
+    private void shareLink(String url) {
+        Intent share = new Intent(Intent.ACTION_SEND);
+        share.setType("text/plain");
+        share.putExtra(Intent.EXTRA_TEXT, url);
+        startActivity(Intent.createChooser(share, t("শেয়ার করুন", "Share Link")));
+    }
+
+    private void handleBackNavigation() {
+        if (customVideoView != null) {
+            exitFullscreenVideo();
+            return;
+        }
+        if (webView.canGoBack()) {
+            webView.goBack();
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (now - lastBackPressMs < 2000L) {
+            finish();
+        } else {
+            lastBackPressMs = now;
+            toast(t("অ্যাপ বন্ধ করতে আবার Back চাপুন", "Press Back again to exit"));
+        }
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        handleBackNavigation();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        webView.saveState(outState);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        webView.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        webView.onResume();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && backInvokedCallback != null) {
+            getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backInvokedCallback);
+        }
+        webView.destroy();
+        super.onDestroy();
+    }
+
+    private String t(String bn, String en) {
+        return prefs.isBangla() ? bn : en;
+    }
+
+    private void toast(String msg) {
+        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+    }
+}
