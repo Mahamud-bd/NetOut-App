@@ -3,7 +3,7 @@
 `netout-app.pages.dev` ব্যবহার করে তৈরি একটি দ্বিভাষিক (**বাংলা ও English**) মুভি অ্যাপ লঞ্চার — এতে ইনস্টলযোগ্য **ওয়েব অ্যাপ (PWA)** এবং নেটিভ **Android WebView APK** দুটিই রয়েছে।
 
 - **লাইভ ওয়েব অ্যাপ (PWA):** https://mahamud-bd.github.io/NetOut-App/
-- **Android APK ডাউনলোড (v1.0.0):** https://github.com/Mahamud-bd/NetOut-App/releases/latest
+- **Android APK ডাউনলোড (v1.1.0):** https://github.com/Mahamud-bd/NetOut-App/releases/latest
 - **রিপোজিটরি:** https://github.com/Mahamud-bd/NetOut-App
 
 ## প্রজেক্ট কাঠামো

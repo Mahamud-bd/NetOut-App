@@ -24,6 +24,7 @@ public class PrefsManager {
     private static final String KEY_DESKTOP_MODE = "desktop_mode";
     private static final String KEY_SHOW_TOOLBAR = "show_toolbar";
     private static final String KEY_DEFAULT_V2_APPLIED = "default_v2_netout_app";
+    private static final String KEY_APP_MODE_V3 = "app_mode_v3_no_bar";
 
     public static final String DEFAULT_URL = "https://netout-app.pages.dev";
 
@@ -47,21 +48,28 @@ public class PrefsManager {
     }
 
     private void migrateDefaultIfNeeded() {
-        if (prefs.getBoolean(KEY_DEFAULT_V2_APPLIED, false)) return;
-        String current = prefs.getString(KEY_ACTIVE_URL, null);
-        if (current == null || "https://netout.pages.dev".equalsIgnoreCase(current)) {
-            setActiveUrl(DEFAULT_URL);
-        }
-        if (prefs.contains(KEY_MIRRORS)) {
-            List<Mirror> updated = getDefaultMirrors();
-            for (Mirror m : getMirrors()) {
-                if (!m.builtin && !containsUrl(updated, m.url)) {
-                    updated.add(0, m);
-                }
+        if (!prefs.getBoolean(KEY_DEFAULT_V2_APPLIED, false)) {
+            String current = prefs.getString(KEY_ACTIVE_URL, null);
+            if (current == null || "https://netout.pages.dev".equalsIgnoreCase(current)) {
+                setActiveUrl(DEFAULT_URL);
             }
-            saveMirrors(updated);
+            if (prefs.contains(KEY_MIRRORS)) {
+                List<Mirror> updated = getDefaultMirrors();
+                for (Mirror m : getMirrors()) {
+                    if (!m.builtin && !containsUrl(updated, m.url)) {
+                        updated.add(0, m);
+                    }
+                }
+                saveMirrors(updated);
+            }
+            prefs.edit().putBoolean(KEY_DEFAULT_V2_APPLIED, true).apply();
         }
-        prefs.edit().putBoolean(KEY_DEFAULT_V2_APPLIED, true).apply();
+        if (!prefs.getBoolean(KEY_APP_MODE_V3, false)) {
+            prefs.edit()
+                    .putBoolean(KEY_SHOW_TOOLBAR, false)
+                    .putBoolean(KEY_APP_MODE_V3, true)
+                    .apply();
+        }
     }
 
     private boolean containsUrl(List<Mirror> list, String url) {
@@ -100,7 +108,7 @@ public class PrefsManager {
     }
 
     public boolean isToolbarVisible() {
-        return prefs.getBoolean(KEY_SHOW_TOOLBAR, true);
+        return prefs.getBoolean(KEY_SHOW_TOOLBAR, false);
     }
 
     public void setToolbarVisible(boolean visible) {
@@ -194,7 +202,7 @@ public class PrefsManager {
         setActiveUrl(DEFAULT_URL);
         setPopupGuardEnabled(true);
         setDesktopMode(false);
-        setToolbarVisible(true);
+        setToolbarVisible(false);
     }
 
     public List<Mirror> getDefaultMirrors() {

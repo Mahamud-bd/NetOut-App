@@ -176,14 +176,14 @@
             </ul>
             <div class="panel-actions">
               <a
-                href="https://github.com/Mahamud-bd/NetOut-App/releases/download/v1.0.0/NetOut-Movie-App-v1.0.0.apk"
+                href="https://github.com/Mahamud-bd/NetOut-App/releases/download/v1.1.0/NetOut-Movie-App-v1.1.0.apk"
                 target="_blank"
                 rel="noopener noreferrer"
                 class="btn-primary"
                 id="btn-download-apk"
               >
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
-                <span data-i18n="downloadApkBtn">APK ডাউনলোড (v1.0.0)</span>
+                <span data-i18n="downloadApkBtn">APK ডাউনলোড (v1.1.0)</span>
               </a>
             </div>
           </article>
@@ -215,42 +215,33 @@
     <footer class="footer">
       <div class="container footer-inner">
         <p data-i18n="footerNote">NetOut Launcher — একটি কাস্টমাইজেবল মুভি অ্যাপ শেল (বাংলা ও English)।</p>
-        <p class="footer-meta">v1.0.0</p>
+        <p class="footer-meta">v1.1.0</p>
       </div>
     </footer>
   </div>
 
-  <!-- Fullscreen Embedded Viewer Shell -->
+  <!-- Fullscreen Embedded Viewer Shell (Minimal Floating App Controls, No Browser URL Bar) -->
   <section id="viewer-shell" class="viewer-shell" hidden aria-label="Embedded Viewer">
-    <div class="viewer-toolbar">
-      <div class="viewer-left">
-        <button type="button" class="icon-btn" id="btn-viewer-back" title="Back to launcher">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
-        </button>
-        <button type="button" class="icon-btn" id="btn-viewer-refresh" title="Refresh">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/></svg>
-        </button>
-        <div class="viewer-url-bar">
-          <svg viewBox="0 0 24 24" aria-hidden="true" class="lock-icon"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
-          <span id="viewer-current-url">https://netout-app.pages.dev</span>
-        </div>
-      </div>
-
-      <div class="viewer-right">
-        <button type="button" class="icon-btn" id="btn-viewer-mirror" title="Switch mirror">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
-        </button>
-        <button type="button" class="icon-btn" id="btn-viewer-fullscreen" title="Fullscreen">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 00-2 2v3m18 0V5a2 2 0 00-2-2h-3m0 18h3a2 2 0 002-2v-3M3 16v3a2 2 0 002 2h3"/></svg>
-        </button>
-        <a href="https://netout-app.pages.dev" target="_blank" rel="noopener noreferrer" class="btn-viewer-ext" id="btn-viewer-external">
-          <span data-i18n="openExternalShort">নতুন ট্যাব</span>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/></svg>
-        </a>
-      </div>
+    <div class="viewer-float-controls" id="viewer-controls">
+      <button type="button" class="icon-btn" id="btn-viewer-back" title="Back to launcher">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+      </button>
+      <button type="button" class="icon-btn" id="btn-viewer-refresh" title="Refresh">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/></svg>
+      </button>
+      <button type="button" class="icon-btn" id="btn-viewer-mirror" title="Switch mirror">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+      </button>
+      <button type="button" class="icon-btn" id="btn-viewer-fullscreen" title="Fullscreen">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 00-2 2v3m18 0V5a2 2 0 00-2-2h-3m0 18h3a2 2 0 002-2v-3M3 16v3a2 2 0 002 2h3"/></svg>
+      </button>
+      <a href="https://netout-app.pages.dev" target="_blank" rel="noopener noreferrer" class="icon-btn icon-btn-accent" id="btn-viewer-external" title="Open in new tab">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/></svg>
+      </a>
     </div>
+    <span id="viewer-current-url" hidden>https://netout-app.pages.dev</span>
 
-    <div class="viewer-hint" id="viewer-hint">
+    <div class="viewer-hint-toast" id="viewer-hint">
       <span data-i18n="viewerHintText">যদি পেজটি সাদা থাকে বা লোড না হয়, তবে সাইটটি iframe ব্লক করেছে — “নতুন ট্যাব” বা Android APK ব্যবহার করুন।</span>
       <button type="button" class="hint-dismiss" id="btn-dismiss-hint" aria-label="Dismiss">&times;</button>
     </div>

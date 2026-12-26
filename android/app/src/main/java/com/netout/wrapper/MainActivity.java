@@ -10,8 +10,11 @@ import android.net.Uri;
 import android.net.http.SslError;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.Message;
 import android.text.InputType;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -63,6 +66,9 @@ public class MainActivity extends Activity {
     private Button btnRetry;
     private Button btnErrorMirror;
     private FrameLayout fullscreenContainer;
+    private View splashOverlay;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private boolean splashDismissed = false;
 
     private View customVideoView;
     private WebChromeClient.CustomViewCallback customViewCallback;
@@ -89,6 +95,7 @@ public class MainActivity extends Activity {
         btnRetry = findViewById(R.id.btn_retry);
         btnErrorMirror = findViewById(R.id.btn_error_mirror);
         fullscreenContainer = findViewById(R.id.fullscreen_container);
+        splashOverlay = findViewById(R.id.splash_overlay);
 
         ImageButton btnBack = findViewById(R.id.btn_back);
         ImageButton btnHome = findViewById(R.id.btn_home);
@@ -101,7 +108,7 @@ public class MainActivity extends Activity {
         urlPill.setOnClickListener(v -> showMirrorDialog());
         btnRefresh.setOnClickListener(v -> reloadCurrent());
         btnMenu.setOnClickListener(v -> showSettingsMenu());
-        btnShowToolbar.setOnClickListener(v -> showSettingsMenu());
+        setupDraggableMenuButton();
         btnRetry.setOnClickListener(v -> reloadCurrent());
         btnErrorMirror.setOnClickListener(v -> showMirrorDialog());
 
@@ -119,13 +126,82 @@ public class MainActivity extends Activity {
 
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState);
+            hideSplash(true);
         } else {
             loadUrl(prefs.getActiveUrl());
+            // Ensure splash always dismisses even on slow networks
+            mainHandler.postDelayed(() -> hideSplash(false), 2600L);
         }
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private void setupDraggableMenuButton() {
+        final float[] dX = new float[1];
+        final float[] dY = new float[1];
+        final float[] downX = new float[1];
+        final float[] downY = new float[1];
+        final boolean[] moved = new boolean[1];
+        final float touchSlop = 10f * getResources().getDisplayMetrics().density;
+
+        btnShowToolbar.setOnTouchListener((v, event) -> {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    dX[0] = v.getX() - event.getRawX();
+                    dY[0] = v.getY() - event.getRawY();
+                    downX[0] = event.getRawX();
+                    downY[0] = event.getRawY();
+                    moved[0] = false;
+                    v.setAlpha(0.95f);
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    if (Math.abs(event.getRawX() - downX[0]) > touchSlop
+                            || Math.abs(event.getRawY() - downY[0]) > touchSlop) {
+                        moved[0] = true;
+                    }
+                    if (moved[0]) {
+                        View parent = (View) v.getParent();
+                        float maxX = Math.max(0f, parent.getWidth() - v.getWidth());
+                        float maxY = Math.max(0f, parent.getHeight() - v.getHeight());
+                        float newX = Math.max(0f, Math.min(maxX, event.getRawX() + dX[0]));
+                        float newY = Math.max(0f, Math.min(maxY, event.getRawY() + dY[0]));
+                        v.setX(newX);
+                        v.setY(newY);
+                    }
+                    return true;
+                case MotionEvent.ACTION_UP:
+                    v.setAlpha(0.6f);
+                    if (!moved[0]) {
+                        v.performClick();
+                        showSettingsMenu();
+                    }
+                    return true;
+                default:
+                    v.setAlpha(0.6f);
+                    return false;
+            }
+        });
+    }
+
+    private void hideSplash(boolean immediate) {
+        if (splashDismissed || splashOverlay == null) return;
+        splashDismissed = true;
+        if (immediate) {
+            splashOverlay.setVisibility(View.GONE);
+            return;
+        }
+        splashOverlay.animate()
+                .alpha(0f)
+                .setDuration(280L)
+                .withEndAction(() -> splashOverlay.setVisibility(View.GONE))
+                .start();
     }
 
     @SuppressLint("SetJavaScriptEnabled")
     private void setupWebView() {
+        webView.setVerticalScrollBarEnabled(false);
+        webView.setHorizontalScrollBarEnabled(false);
+        webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
+
         WebSettings settings = webView.getSettings();
         defaultUserAgent = settings.getUserAgentString();
 
@@ -188,12 +264,14 @@ public class MainActivity extends Activity {
                     errorOverlay.setVisibility(View.GONE);
                     webView.setVisibility(View.VISIBLE);
                 }
+                hideSplash(false);
             }
 
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 if (request.isForMainFrame()) {
                     pageHadError = true;
+                    hideSplash(true);
                     showErrorScreen(error.getDescription() != null
                             ? error.getDescription().toString()
                             : "");
@@ -205,6 +283,7 @@ public class MainActivity extends Activity {
                 // Strictly cancel untrusted SSL connections — never bypass certificate errors.
                 handler.cancel();
                 pageHadError = true;
+                hideSplash(true);
                 showErrorScreen(t(
                         "নিরাপদ SSL সংযোগ যাচাই করা যায়নি।",
                         "Could not verify a secure SSL connection."
@@ -407,14 +486,16 @@ public class MainActivity extends Activity {
 
     private void showSettingsMenu() {
         String[] items = new String[]{
+                t("হোম / রিলোড", "Home / Reload"),
+                t("রিফ্রেশ করুন", "Refresh Page"),
                 t("মিরর ও কাস্টম URL", "Mirrors & Custom URL"),
                 t("দ্রুত সেকশন (Movies / Search / My List)", "Quick Sections (Movies / Search / My List)"),
                 t("ভাষা: বাংলা → English", "Language: English → বাংলা"),
                 (prefs.isPopupGuardEnabled() ? "✓ " : "○ ") + t("পপআপ ও রিডাইরেক্ট গার্ড", "Popup & Redirect Guard"),
                 (prefs.isDesktopMode() ? "✓ " : "○ ") + t("ডেস্কটপ মোড", "Desktop Mode"),
                 prefs.isToolbarVisible()
-                        ? t("টুলবার লুকান (ফুল ভিউ)", "Hide Toolbar (Full View)")
-                        : t("টুলবার দেখান", "Show Toolbar"),
+                        ? t("ব্রাউজার বার লুকান (অ্যাপ মোড)", "Hide Browser Bar (App Mode)")
+                        : t("ব্রাউজার বার দেখান (ঐচ্ছিক)", "Show Browser Bar (Optional)"),
                 t("এক্সটার্নাল ব্রাউজারে খুলুন", "Open in External Browser"),
                 t("লিংক শেয়ার করুন", "Share Current Link"),
                 t("ক্যাশ ও কুকিজ পরিষ্কার করুন", "Clear Cache & Cookies"),
@@ -422,50 +503,56 @@ public class MainActivity extends Activity {
         };
 
         new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                .setTitle("NetOut")
+                .setTitle("NetOut  •  " + PrefsManager.extractHost(prefs.getActiveUrl()))
                 .setItems(items, (dialog, which) -> {
                     switch (which) {
                         case 0:
-                            showMirrorDialog();
+                            loadUrl(prefs.getActiveUrl());
                             break;
                         case 1:
-                            showQuickSectionsDialog();
+                            reloadCurrent();
                             break;
                         case 2:
+                            showMirrorDialog();
+                            break;
+                        case 3:
+                            showQuickSectionsDialog();
+                            break;
+                        case 4:
                             prefs.setLang(prefs.isBangla() ? "en" : "bn");
                             applyLocalizedTexts();
                             toast(t("ভাষা পরিবর্তন হয়েছে: বাংলা", "Language switched to English"));
                             break;
-                        case 3:
+                        case 5:
                             boolean nextGuard = !prefs.isPopupGuardEnabled();
                             prefs.setPopupGuardEnabled(nextGuard);
                             toast(nextGuard
                                     ? t("পপআপ গার্ড চালু হয়েছে", "Popup Guard enabled")
                                     : t("পপআপ গার্ড বন্ধ হয়েছে", "Popup Guard disabled"));
                             break;
-                        case 4:
+                        case 6:
                             prefs.setDesktopMode(!prefs.isDesktopMode());
                             applyUserAgent();
                             reloadCurrent();
                             break;
-                        case 5:
+                        case 7:
                             prefs.setToolbarVisible(!prefs.isToolbarVisible());
                             applyToolbarVisibility();
                             break;
-                        case 6:
+                        case 8:
                             openExternal(getCurrentUrlOrActive());
                             break;
-                        case 7:
+                        case 9:
                             shareLink(getCurrentUrlOrActive());
                             break;
-                        case 8:
+                        case 10:
                             webView.clearCache(true);
                             CookieManager.getInstance().removeAllCookies(null);
                             CookieManager.getInstance().flush();
                             toast(t("ক্যাশ পরিষ্কার হয়েছে", "Cache and cookies cleared"));
                             reloadCurrent();
                             break;
-                        case 9:
+                        case 11:
                             showRemoveMirrorDialog();
                             break;
                     }
@@ -640,6 +727,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        mainHandler.removeCallbacksAndMessages(null);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && backInvokedCallback != null) {
             getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backInvokedCallback);
         }
