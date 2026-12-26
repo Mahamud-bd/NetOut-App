@@ -1,4 +1,4 @@
-const CACHE_NAME = "netout-hub-v1";
+const CACHE_NAME = "netout-hub-v2";
 const APP_SHELL = [
   "./",
   "./index.html",

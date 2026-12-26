@@ -3,7 +3,11 @@ name: Build NetOut APK
 on:
   push:
     branches: [ main ]
+    tags: [ 'v*' ]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -34,8 +38,24 @@ jobs:
       - name: Build Debug APK
         run: gradle :app:assembleDebug --stacktrace
 
+      - name: Rename APK for release
+        run: cp app/build/outputs/apk/debug/app-debug.apk ../NetOut-Movie-App-v1.0.0.apk
+
       - name: Upload NetOut APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: NetOut-Movie-App-v1.0.0
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: NetOut-Movie-App-v1.0.0.apk
+
+      - name: Publish APK to GitHub Release v1.0.0
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view v1.0.0 >/dev/null 2>&1; then
+            gh release upload v1.0.0 NetOut-Movie-App-v1.0.0.apk --clobber
+          else
+            gh release create v1.0.0 NetOut-Movie-App-v1.0.0.apk \
+              --title "NetOut Movie App v1.0.0" \
+              --notes "Initial release of NetOut Movie App (bilingual Bangla & English WebView APK + PWA). Live PWA: https://mahamud-bd.github.io/NetOut-App/"
+          fi

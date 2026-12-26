@@ -1,9 +1,10 @@
 (() => {
-  const STORAGE_KEY = "netout_hub_state_v1";
+  const STORAGE_KEY = "netout_hub_state_v2";
+  const LEGACY_STORAGE_KEY = "netout_hub_state_v1";
 
   const DEFAULT_MIRRORS = [
-    { id: "primary", name: "NetOut Primary", url: "https://netout.pages.dev", builtin: true },
-    { id: "mirror-app", name: "NetOut App Mirror", url: "https://netout-app.pages.dev", builtin: true },
+    { id: "primary", name: "NetOut Primary", url: "https://netout-app.pages.dev", builtin: true },
+    { id: "mirror-pages", name: "NetOut Pages Mirror", url: "https://netout.pages.dev", builtin: true },
     { id: "mirror-vercel", name: "NetOut Vercel Mirror", url: "https://netout.vercel.app", builtin: true }
   ];
 
@@ -130,6 +131,22 @@
             openDirect: parsed.openDirect === true
           };
         }
+      }
+      const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
+      if (legacyRaw) {
+        const legacy = JSON.parse(legacyRaw);
+        const customMirrors = Array.isArray(legacy.mirrors)
+          ? legacy.mirrors.filter((m) => m && !m.builtin)
+          : [];
+        const migrated = {
+          lang: legacy.lang === "en" ? "en" : "bn",
+          activeId: DEFAULT_MIRRORS[0].id,
+          mirrors: [...customMirrors, ...DEFAULT_MIRRORS.map((m) => ({ ...m }))],
+          popupGuard: legacy.popupGuard !== false,
+          openDirect: legacy.openDirect === true
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+        return migrated;
       }
     } catch (_) {
       // Ignore storage errors

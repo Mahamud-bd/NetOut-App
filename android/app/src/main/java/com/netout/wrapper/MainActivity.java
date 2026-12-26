@@ -552,7 +552,7 @@ public class MainActivity extends Activity {
         nameInput.setInputType(InputType.TYPE_CLASS_TEXT);
 
         EditText urlInput = new EditText(this);
-        urlInput.setHint("https://netout.pages.dev");
+        urlInput.setHint("https://netout-app.pages.dev");
         urlInput.setInputType(InputType.TYPE_TEXT_VARIATION_URI);
 
         container.addView(nameInput);

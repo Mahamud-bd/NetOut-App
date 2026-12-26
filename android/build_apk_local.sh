@@ -31,7 +31,7 @@ sed 's/<manifest /<manifest package="com.netout.wrapper" /' \
   --manifest "${WORK_DIR}/AndroidManifest.xml" \
   --min-sdk-version 24 \
   --target-sdk-version 34 \
-  --version-code 1 \
+  --version-code 2 \
   --version-name "1.0.0" \
   --java "${WORK_DIR}/gen" \
   -o "${WORK_DIR}/unaligned.apk" \

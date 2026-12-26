@@ -1,6 +1,6 @@
 # NetOut Movie App (PWA + Android APK)
 
-`netout.pages.dev` ব্যবহার করে তৈরি একটি দ্বিভাষিক (**বাংলা ও English**) মুভি অ্যাপ লঞ্চার — এতে ইনস্টলযোগ্য **ওয়েব অ্যাপ (PWA)** এবং নেটিভ **Android WebView APK** দুটিই রয়েছে।
+`netout-app.pages.dev` ব্যবহার করে তৈরি একটি দ্বিভাষিক (**বাংলা ও English**) মুভি অ্যাপ লঞ্চার — এতে ইনস্টলযোগ্য **ওয়েব অ্যাপ (PWA)** এবং নেটিভ **Android WebView APK** দুটিই রয়েছে।
 
 - **লাইভ ওয়েব অ্যাপ (PWA):** https://mahamud-bd.github.io/NetOut-App/
 - **Android APK ডাউনলোড (v1.0.0):** https://github.com/Mahamud-bd/NetOut-App/releases/latest
@@ -34,7 +34,7 @@ NetOut-App/
 
 ### ওয়েব অ্যাপ / PWA (`web/`)
 - **বাংলা ও English টগল** — এক ক্লিকে পুরো UI ভাষা পরিবর্তন (localStorage-এ সংরক্ষিত)।
-- **মিরর ও কাস্টম URL ম্যানেজার** — `netout.pages.dev`, `netout-app.pages.dev`, `netout.vercel.app` এবং নিজের যেকোনো কাস্টম URL যোগ/মুছে ফেলার সুবিধা।
+- **মিরর ও কাস্টম URL ম্যানেজার** — `netout-app.pages.dev` (ডিফল্ট), `netout.pages.dev`, `netout.vercel.app` এবং নিজের যেকোনো কাস্টম URL যোগ/মুছে ফেলার সুবিধা।
 - **দ্রুত নেভিগেশন শর্টকাট** — Home (`/`), Movies (`/movies`), Browse (`/browse`), Search (`/search`), My List (`/my-list`)।
 - **এমবেডেড ভিউয়ার ও ফুলস্ক্রিন** — ফ্রেম পপআপ গার্ডসহ ইন-অ্যাপ ভিউ; কোনো সাইট iframe ব্লক করলে সরাসরি **"নতুন ট্যাব / Open Directly"** অপশন।
 - **PWA ইনস্টলেশন ও অফলাইন শেল** — মোবাইল/পিসিতে অ্যাপ হিসেবে ইনস্টল করা যাবে (`manifest.json` ও `sw.js`)।

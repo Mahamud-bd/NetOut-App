@@ -23,8 +23,9 @@ public class PrefsManager {
     private static final String KEY_POPUP_GUARD = "popup_guard";
     private static final String KEY_DESKTOP_MODE = "desktop_mode";
     private static final String KEY_SHOW_TOOLBAR = "show_toolbar";
+    private static final String KEY_DEFAULT_V2_APPLIED = "default_v2_netout_app";
 
-    public static final String DEFAULT_URL = "https://netout.pages.dev";
+    public static final String DEFAULT_URL = "https://netout-app.pages.dev";
 
     public static final class Mirror {
         public final String name;
@@ -42,6 +43,32 @@ public class PrefsManager {
 
     public PrefsManager(Context context) {
         this.prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+        migrateDefaultIfNeeded();
+    }
+
+    private void migrateDefaultIfNeeded() {
+        if (prefs.getBoolean(KEY_DEFAULT_V2_APPLIED, false)) return;
+        String current = prefs.getString(KEY_ACTIVE_URL, null);
+        if (current == null || "https://netout.pages.dev".equalsIgnoreCase(current)) {
+            setActiveUrl(DEFAULT_URL);
+        }
+        if (prefs.contains(KEY_MIRRORS)) {
+            List<Mirror> updated = getDefaultMirrors();
+            for (Mirror m : getMirrors()) {
+                if (!m.builtin && !containsUrl(updated, m.url)) {
+                    updated.add(0, m);
+                }
+            }
+            saveMirrors(updated);
+        }
+        prefs.edit().putBoolean(KEY_DEFAULT_V2_APPLIED, true).apply();
+    }
+
+    private boolean containsUrl(List<Mirror> list, String url) {
+        for (Mirror m : list) {
+            if (m.url.equalsIgnoreCase(url)) return true;
+        }
+        return false;
     }
 
     public String getLang() {
@@ -172,8 +199,8 @@ public class PrefsManager {
 
     public List<Mirror> getDefaultMirrors() {
         List<Mirror> defaults = new ArrayList<>();
-        defaults.add(new Mirror("NetOut Primary", "https://netout.pages.dev", true));
-        defaults.add(new Mirror("NetOut App Mirror", "https://netout-app.pages.dev", true));
+        defaults.add(new Mirror("NetOut Primary", "https://netout-app.pages.dev", true));
+        defaults.add(new Mirror("NetOut Pages Mirror", "https://netout.pages.dev", true));
         defaults.add(new Mirror("NetOut Vercel Mirror", "https://netout.vercel.app", true));
         return defaults;
     }

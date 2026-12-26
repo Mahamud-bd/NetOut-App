@@ -73,7 +73,7 @@
                     android:layout_weight="1"
                     android:ellipsize="end"
                     android:singleLine="true"
-                    android:text="netout.pages.dev"
+                    android:text="netout-app.pages.dev"
                     android:textColor="@color/text_primary"
                     android:textSize="13sp" />
             </LinearLayout>
