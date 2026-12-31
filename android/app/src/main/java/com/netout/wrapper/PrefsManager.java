@@ -13,7 +13,8 @@ import java.util.List;
 
 /**
  * Manages persisted user settings: active URL, saved mirrors, language,
- * popup/redirect guard, desktop mode, and toolbar visibility.
+ * auto-sync, remote config cache timestamps, floating button position,
+ * popup/redirect guard, desktop mode, and optional browser bar visibility.
  */
 public class PrefsManager {
     private static final String PREF_NAME = "netout_wrapper_prefs";
@@ -23,6 +24,12 @@ public class PrefsManager {
     private static final String KEY_POPUP_GUARD = "popup_guard";
     private static final String KEY_DESKTOP_MODE = "desktop_mode";
     private static final String KEY_SHOW_TOOLBAR = "show_toolbar";
+    private static final String KEY_AUTO_SYNC = "auto_sync_updates";
+    private static final String KEY_LAST_CONFIG_SYNC = "last_config_sync_ms";
+    private static final String KEY_LAST_UPDATE_CHECK = "last_update_check_ms";
+    private static final String KEY_LAST_VERSION_CODE = "last_version_code";
+    private static final String KEY_FAB_X = "fab_pos_x";
+    private static final String KEY_FAB_Y = "fab_pos_y";
     private static final String KEY_DEFAULT_V2_APPLIED = "default_v2_netout_app";
     private static final String KEY_APP_MODE_V3 = "app_mode_v3_no_bar";
 
@@ -99,6 +106,54 @@ public class PrefsManager {
         prefs.edit().putBoolean(KEY_POPUP_GUARD, enabled).apply();
     }
 
+    public boolean isAutoSyncEnabled() {
+        return prefs.getBoolean(KEY_AUTO_SYNC, true);
+    }
+
+    public void setAutoSyncEnabled(boolean enabled) {
+        prefs.edit().putBoolean(KEY_AUTO_SYNC, enabled).apply();
+    }
+
+    public long getLastConfigSyncMs() {
+        return prefs.getLong(KEY_LAST_CONFIG_SYNC, 0L);
+    }
+
+    public void setLastConfigSyncMs(long ms) {
+        prefs.edit().putLong(KEY_LAST_CONFIG_SYNC, ms).apply();
+    }
+
+    public long getLastUpdateCheckMs() {
+        return prefs.getLong(KEY_LAST_UPDATE_CHECK, 0L);
+    }
+
+    public void setLastUpdateCheckMs(long ms) {
+        prefs.edit().putLong(KEY_LAST_UPDATE_CHECK, ms).apply();
+    }
+
+    public int getLastVersionCode() {
+        return prefs.getInt(KEY_LAST_VERSION_CODE, 0);
+    }
+
+    public void setLastVersionCode(int code) {
+        prefs.edit().putInt(KEY_LAST_VERSION_CODE, code).apply();
+    }
+
+    public boolean hasFabPosition() {
+        return prefs.contains(KEY_FAB_X) && prefs.contains(KEY_FAB_Y);
+    }
+
+    public float getFabX() {
+        return prefs.getFloat(KEY_FAB_X, 0f);
+    }
+
+    public float getFabY() {
+        return prefs.getFloat(KEY_FAB_Y, 0f);
+    }
+
+    public void setFabPosition(float x, float y) {
+        prefs.edit().putFloat(KEY_FAB_X, x).putFloat(KEY_FAB_Y, y).apply();
+    }
+
     public boolean isDesktopMode() {
         return prefs.getBoolean(KEY_DESKTOP_MODE, false);
     }
@@ -170,9 +225,44 @@ public class PrefsManager {
         prefs.edit().putString(KEY_MIRRORS, arr.toString()).apply();
     }
 
+    /**
+     * Merges updated built-in mirrors from remote config.json while preserving
+     * any custom URLs added by the user.
+     */
+    public boolean mergeRemoteMirrors(List<Mirror> remoteMirrors) {
+        if (remoteMirrors == null || remoteMirrors.isEmpty()) return false;
+        List<Mirror> existing = getMirrors();
+        List<Mirror> merged = new ArrayList<>();
+        for (Mirror m : existing) {
+            if (!m.builtin && !containsUrl(merged, m.url)) {
+                merged.add(m);
+            }
+        }
+        for (Mirror rm : remoteMirrors) {
+            String norm = normalizeHttpsUrl(rm.url);
+            if (norm != null && !containsUrl(merged, norm)) {
+                merged.add(new Mirror(rm.name, norm, true));
+            }
+        }
+        if (merged.isEmpty()) return false;
+        boolean changed = merged.size() != existing.size();
+        if (!changed) {
+            for (int i = 0; i < merged.size(); i++) {
+                if (!merged.get(i).url.equalsIgnoreCase(existing.get(i).url)
+                        || !merged.get(i).name.equals(existing.get(i).name)) {
+                    changed = true;
+                    break;
+                }
+            }
+        }
+        if (changed) {
+            saveMirrors(merged);
+        }
+        return changed;
+    }
+
     public void addCustomMirror(String name, String normalizedUrl) {
         List<Mirror> list = getMirrors();
-        // Avoid duplicates
         for (int i = list.size() - 1; i >= 0; i--) {
             if (list.get(i).url.equalsIgnoreCase(normalizedUrl)) {
                 list.remove(i);
@@ -201,8 +291,10 @@ public class PrefsManager {
         saveMirrors(defaults);
         setActiveUrl(DEFAULT_URL);
         setPopupGuardEnabled(true);
+        setAutoSyncEnabled(true);
         setDesktopMode(false);
         setToolbarVisible(false);
+        prefs.edit().remove(KEY_FAB_X).remove(KEY_FAB_Y).apply();
     }
 
     public List<Mirror> getDefaultMirrors() {

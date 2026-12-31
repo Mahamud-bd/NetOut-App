@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">NetOut</string>
+    <string name="shortcut_movies">Movies</string>
+    <string name="shortcut_search">Search</string>
+    <string name="shortcut_mylist">My List</string>
 </resources>

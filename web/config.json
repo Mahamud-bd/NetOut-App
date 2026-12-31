@@ -1,0 +1,9 @@
+{
+  "version": "1.2.0",
+  "primaryUrl": "https://netout-app.pages.dev",
+  "mirrors": [
+    { "name": "NetOut Primary", "url": "https://netout-app.pages.dev" },
+    { "name": "NetOut Pages Mirror", "url": "https://netout.pages.dev" },
+    { "name": "NetOut Vercel Mirror", "url": "https://netout.vercel.app" }
+  ]
+}

@@ -33,7 +33,7 @@
       featFullscreen: "অটো ল্যান্ডস্কেপ ফুলস্ক্রিন ভিডিও সাপোর্ট",
       featGuard: "অবাঞ্ছিত পপআপ ও অ্যাড-রিডাইরেক্ট সুরক্ষা",
       featUrl: "ইন-অ্যাপ URL ও মিরর পরিবর্তন সুবিধা",
-      downloadApkBtn: "APK ডাউনলোড (v1.1.0)",
+      downloadApkBtn: "APK ডাউনলোড (v1.2.0)",
       safetyTitle: "নিরাপত্তা ও ব্যবহার নোট",
       safetyBadge: "সতর্কতা",
       safetyDesc1: "NetOut একটি থার্ড-পার্টি ওয়েবসাইট। ব্রাউজার দিয়ে এমবেড মোডে ওপেন করলে কিছু সাইট নিরাপত্তার কারণে সরাসরি iframe লোড হতে দেয় না—তখন উপরের “সরাসরি ব্রাউজারে” বাটন ব্যবহার করুন।",
@@ -86,7 +86,7 @@
       featFullscreen: "Auto-landscape fullscreen video support",
       featGuard: "Popup & unwanted redirect guard",
       featUrl: "In-app URL & mirror manager",
-      downloadApkBtn: "Download APK (v1.1.0)",
+      downloadApkBtn: "Download APK (v1.2.0)",
       safetyTitle: "Safety & Usage Note",
       safetyBadge: "Notice",
       safetyDesc1: "NetOut is a third-party website. Some browsers or sites restrict iframe embedding—if the viewer stays blank, tap “Open Directly” to launch it in a normal tab.",
@@ -550,8 +550,52 @@
     });
   }
 
+  async function syncRemoteMirrors() {
+    try {
+      const res = await fetch("./config.json", { cache: "no-store" });
+      if (!res.ok) return;
+      const cfg = await res.json();
+      if (!Array.isArray(cfg.mirrors) || cfg.mirrors.length === 0) return;
+
+      const customMirrors = state.mirrors.filter((m) => !m.builtin);
+      const nextBuiltins = [];
+      for (let i = 0; i < cfg.mirrors.length; i++) {
+        const norm = normalizeUrl(cfg.mirrors[i].url);
+        if (!norm || !norm.startsWith("https://")) continue;
+        const id = i === 0 ? "primary" : "mirror-" + i;
+        nextBuiltins.push({
+          id,
+          name: cfg.mirrors[i].name || getHostLabel(norm),
+          url: norm,
+          builtin: true
+        });
+      }
+      if (nextBuiltins.length === 0) return;
+      const merged = [...customMirrors];
+      for (const bm of nextBuiltins) {
+        if (!merged.some((m) => m.url.toLowerCase() === bm.url.toLowerCase())) {
+          merged.push(bm);
+        }
+      }
+      const prevUrls = state.mirrors.map((m) => m.url).join("|");
+      const nextUrls = merged.map((m) => m.url).join("|");
+      if (prevUrls !== nextUrls) {
+        state.mirrors = merged;
+        if (!state.mirrors.some((m) => m.id === state.activeId)) {
+          state.activeId = state.mirrors[0].id;
+        }
+        saveState();
+        renderActiveHost();
+        renderMirrors();
+      }
+    } catch (_) {
+      // Offline — keep saved mirrors
+    }
+  }
+
   // Init
   applyTranslations();
   renderActiveHost();
   renderMirrors();
+  syncRemoteMirrors();
 })();

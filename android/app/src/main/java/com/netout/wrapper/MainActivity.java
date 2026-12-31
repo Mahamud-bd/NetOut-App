@@ -39,15 +39,33 @@ import android.widget.Toast;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
- * Configurable bilingual (Bangla / English) Android WebView wrapper for NetOut.
- * Features: mirror switcher, custom HTTPS URLs, fullscreen HTML5 video with
- * landscape rotation, popup/redirect guard, strict SSL handling, offline recovery,
- * and collapsible top navigation bar.
+ * Fullscreen bilingual (Bangla / English) NetOut Movie App.
+ * Automatically delivers live website updates, syncs remote mirror updates,
+ * checks GitHub Releases for newer APK versions, and provides app shortcuts,
+ * deep links, adaptive icons, draggable floating menu, fullscreen video,
+ * popup/redirect guard, and strict SSL handling.
  */
 public class MainActivity extends Activity {
+    private static final int CURRENT_VERSION_CODE = 4;
+    private static final String CURRENT_VERSION_NAME = "1.2.0";
+    private static final String REMOTE_CONFIG_URL = "https://mahamud-bd.github.io/NetOut-App/config.json";
+    private static final String LATEST_RELEASE_API = "https://api.github.com/repos/Mahamud-bd/NetOut-App/releases/latest";
+    private static final long AUTO_SYNC_INTERVAL_MS = 10L * 60L * 1000L;
+    private static final long CONFIG_SYNC_INTERVAL_MS = 60L * 60L * 1000L;
+    private static final long UPDATE_CHECK_INTERVAL_MS = 6L * 60L * 60L * 1000L;
     private static final String DESKTOP_UA =
             "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
 
@@ -67,13 +85,14 @@ public class MainActivity extends Activity {
     private Button btnErrorMirror;
     private FrameLayout fullscreenContainer;
     private View splashOverlay;
+
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private boolean splashDismissed = false;
-
+    private boolean pageHadError = false;
+    private long lastBackPressMs = 0L;
+    private long lastPausedMs = 0L;
     private View customVideoView;
     private WebChromeClient.CustomViewCallback customViewCallback;
-    private long lastBackPressMs = 0L;
-    private boolean pageHadError = false;
     private OnBackInvokedCallback backInvokedCallback;
 
     @Override
@@ -113,6 +132,12 @@ public class MainActivity extends Activity {
         btnErrorMirror.setOnClickListener(v -> showMirrorDialog());
 
         setupWebView();
+        // Clear stale HTTP cache once after an APK upgrade (preserves My List & cookies)
+        if (prefs.getLastVersionCode() < CURRENT_VERSION_CODE) {
+            webView.clearCache(true);
+            prefs.setLastVersionCode(CURRENT_VERSION_CODE);
+        }
+
         applyToolbarVisibility();
         applyLocalizedTexts();
 
@@ -124,18 +149,57 @@ public class MainActivity extends Activity {
             );
         }
 
-        if (savedInstanceState != null) {
+        String launchUrl = resolveLaunchUrl(getIntent());
+        if (savedInstanceState != null && launchUrl == null) {
             webView.restoreState(savedInstanceState);
             hideSplash(true);
         } else {
-            loadUrl(prefs.getActiveUrl());
-            // Ensure splash always dismisses even on slow networks
+            loadUrl(launchUrl != null ? launchUrl : prefs.getActiveUrl());
             mainHandler.postDelayed(() -> hideSplash(false), 2600L);
         }
+
+        // Background auto-sync for remote mirror list & app release updates
+        syncRemoteConfig(false);
+        checkAppUpdate(false);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        String launchUrl = resolveLaunchUrl(intent);
+        if (launchUrl != null) {
+            loadUrl(launchUrl);
+        }
+    }
+
+    private String resolveLaunchUrl(Intent intent) {
+        if (intent == null) return null;
+        String shortcutPath = intent.getStringExtra("shortcut_path");
+        if (shortcutPath != null && shortcutPath.startsWith("/")) {
+            return prefs.getActiveUrl() + shortcutPath;
+        }
+        Uri data = intent.getData();
+        if (data != null && "https".equalsIgnoreCase(data.getScheme()) && data.getHost() != null) {
+            if (isTrustedHost(data.getHost())) {
+                return data.toString();
+            }
+        }
+        return null;
     }
 
     @SuppressLint("ClickableViewAccessibility")
     private void setupDraggableMenuButton() {
+        btnShowToolbar.post(() -> {
+            if (prefs.hasFabPosition()) {
+                View parent = (View) btnShowToolbar.getParent();
+                float maxX = Math.max(0f, parent.getWidth() - btnShowToolbar.getWidth());
+                float maxY = Math.max(0f, parent.getHeight() - btnShowToolbar.getHeight());
+                btnShowToolbar.setX(Math.max(0f, Math.min(maxX, prefs.getFabX())));
+                btnShowToolbar.setY(Math.max(0f, Math.min(maxY, prefs.getFabY())));
+            }
+        });
+
         final float[] dX = new float[1];
         final float[] dY = new float[1];
         final float[] downX = new float[1];
@@ -169,14 +233,16 @@ public class MainActivity extends Activity {
                     }
                     return true;
                 case MotionEvent.ACTION_UP:
-                    v.setAlpha(0.6f);
-                    if (!moved[0]) {
+                    v.setAlpha(0.5f);
+                    if (moved[0]) {
+                        prefs.setFabPosition(v.getX(), v.getY());
+                    } else {
                         v.performClick();
                         showSettingsMenu();
                     }
                     return true;
                 default:
-                    v.setAlpha(0.6f);
+                    v.setAlpha(0.5f);
                     return false;
             }
         });
@@ -208,6 +274,7 @@ public class MainActivity extends Activity {
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(true);
+        settings.setCacheMode(WebSettings.LOAD_DEFAULT);
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setLoadWithOverviewMode(true);
         settings.setUseWideViewPort(true);
@@ -360,6 +427,174 @@ public class MainActivity extends Activity {
         });
     }
 
+    private void syncRemoteConfig(boolean manual) {
+        long now = System.currentTimeMillis();
+        if (!manual && now - prefs.getLastConfigSyncMs() < CONFIG_SYNC_INTERVAL_MS) return;
+
+        new Thread(() -> {
+            try {
+                String body = httpGet(REMOTE_CONFIG_URL);
+                if (body == null) return;
+                JSONObject json = new JSONObject(body);
+                JSONArray arr = json.optJSONArray("mirrors");
+                List<PrefsManager.Mirror> remote = new ArrayList<>();
+                if (arr != null) {
+                    for (int i = 0; i < arr.length(); i++) {
+                        JSONObject item = arr.optJSONObject(i);
+                        if (item == null) continue;
+                        String url = PrefsManager.normalizeHttpsUrl(item.optString("url", ""));
+                        if (url != null) {
+                            String name = item.optString("name", PrefsManager.extractHost(url));
+                            remote.add(new PrefsManager.Mirror(name, url, true));
+                        }
+                    }
+                }
+                if (!remote.isEmpty()) {
+                    boolean changed = prefs.mergeRemoteMirrors(remote);
+                    prefs.setLastConfigSyncMs(System.currentTimeMillis());
+                    if (manual || changed) {
+                        mainHandler.post(() -> toast(t(
+                                "সর্বশেষ মিরর তালিকা সিঙ্ক হয়েছে",
+                                "Latest mirror list synced"
+                        )));
+                    }
+                }
+            } catch (Exception ignored) {
+                if (manual) {
+                    mainHandler.post(() -> toast(t(
+                            "মিরর সিঙ্ক করা যায়নি",
+                            "Could not sync mirrors"
+                    )));
+                }
+            }
+        }).start();
+    }
+
+    private void checkAppUpdate(boolean manual) {
+        long now = System.currentTimeMillis();
+        if (!manual && now - prefs.getLastUpdateCheckMs() < UPDATE_CHECK_INTERVAL_MS) return;
+
+        new Thread(() -> {
+            try {
+                String body = httpGet(LATEST_RELEASE_API);
+                if (body == null) {
+                    if (manual) {
+                        mainHandler.post(() -> toast(t(
+                                "আপডেট চেক করা যায়নি",
+                                "Could not check for updates"
+                        )));
+                    }
+                    return;
+                }
+                prefs.setLastUpdateCheckMs(System.currentTimeMillis());
+                JSONObject json = new JSONObject(body);
+                String tag = json.optString("tag_name", "").trim();
+                String latestClean = tag.replaceFirst("^[vV]", "");
+                if (!isNewerVersion(latestClean, CURRENT_VERSION_NAME)) {
+                    if (manual) {
+                        mainHandler.post(() -> toast(t(
+                                "আপনি সর্বশেষ ভার্সন ব্যবহার করছেন (v" + CURRENT_VERSION_NAME + ")",
+                                "You are on the latest version (v" + CURRENT_VERSION_NAME + ")"
+                        )));
+                    }
+                    return;
+                }
+
+                String downloadUrl = json.optString(
+                        "html_url",
+                        "https://github.com/Mahamud-bd/NetOut-App/releases/latest"
+                );
+                JSONArray assets = json.optJSONArray("assets");
+                if (assets != null) {
+                    for (int i = 0; i < assets.length(); i++) {
+                        JSONObject asset = assets.optJSONObject(i);
+                        if (asset == null) continue;
+                        String name = asset.optString("name", "");
+                        String browserUrl = asset.optString("browser_download_url", "");
+                        if (name.endsWith(".apk") && browserUrl.startsWith("https://")) {
+                            downloadUrl = browserUrl;
+                            break;
+                        }
+                    }
+                }
+                final String finalUrl = downloadUrl;
+                final String finalNotes = json.optString("body", "").trim();
+                mainHandler.post(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    String msg = t(
+                            "নতুন ভার্সন পাওয়া গেছে: " + tag + "\n(আপনার বর্তমান: v" + CURRENT_VERSION_NAME + ")",
+                            "A new version is available: " + tag + "\n(Current: v" + CURRENT_VERSION_NAME + ")"
+                    );
+                    if (!finalNotes.isEmpty() && finalNotes.length() <= 240) {
+                        msg += "\n\n" + finalNotes;
+                    }
+                    new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                            .setTitle(t("অ্যাপ আপডেট", "App Update Available"))
+                            .setMessage(msg)
+                            .setPositiveButton(t("এখনই আপডেট করুন", "Update Now"), (d, w) -> openExternal(finalUrl))
+                            .setNegativeButton(t("পরে", "Later"), null)
+                            .show();
+                });
+            } catch (Exception ignored) {
+                if (manual) {
+                    mainHandler.post(() -> toast(t(
+                            "আপডেট চেক করা যায়নি",
+                            "Could not check for updates"
+                    )));
+                }
+            }
+        }).start();
+    }
+
+    private String httpGet(String urlStr) {
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL(urlStr);
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("GET");
+            conn.setConnectTimeout(6000);
+            conn.setReadTimeout(6000);
+            conn.setRequestProperty("Accept", "application/json");
+            conn.setRequestProperty("User-Agent", "NetOut-App/" + CURRENT_VERSION_NAME);
+            int code = conn.getResponseCode();
+            if (code < 200 || code >= 300) return null;
+            BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream()));
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = br.readLine()) != null) {
+                sb.append(line);
+            }
+            br.close();
+            return sb.toString();
+        } catch (Exception e) {
+            return null;
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
+    private static boolean isNewerVersion(String remote, String local) {
+        if (remote == null || remote.isEmpty()) return false;
+        String[] rParts = remote.split("\\.");
+        String[] lParts = local.split("\\.");
+        int max = Math.max(rParts.length, lParts.length);
+        for (int i = 0; i < max; i++) {
+            int r = i < rParts.length ? parseIntSafe(rParts[i]) : 0;
+            int l = i < lParts.length ? parseIntSafe(lParts[i]) : 0;
+            if (r > l) return true;
+            if (r < l) return false;
+        }
+        return false;
+    }
+
+    private static int parseIntSafe(String s) {
+        try {
+            return Integer.parseInt(s.replaceAll("[^0-9]", ""));
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
     private boolean isTrustedHost(String candidateHost) {
         String lower = candidateHost.toLowerCase();
         List<PrefsManager.Mirror> mirrors = prefs.getMirrors();
@@ -430,6 +665,7 @@ public class MainActivity extends Activity {
         toolbar.setVisibility(visible ? View.VISIBLE : View.GONE);
         toolbarDivider.setVisibility(visible ? View.VISIBLE : View.GONE);
         btnShowToolbar.setVisibility(visible ? View.GONE : View.VISIBLE);
+        btnShowToolbar.setAlpha(0.5f);
     }
 
     private void applyUserAgent() {
@@ -457,7 +693,9 @@ public class MainActivity extends Activity {
         errorOverlay.setVisibility(View.GONE);
         webView.setVisibility(View.VISIBLE);
         updateHostLabel(url);
-        webView.loadUrl(url);
+        Map<String, String> headers = new HashMap<>();
+        headers.put("Cache-Control", "no-cache");
+        webView.loadUrl(url, headers);
     }
 
     private void reloadCurrent() {
@@ -468,6 +706,7 @@ public class MainActivity extends Activity {
         if (current == null || current.isEmpty() || "about:blank".equals(current)) {
             loadUrl(prefs.getActiveUrl());
         } else {
+            webView.clearCache(false);
             webView.reload();
         }
     }
@@ -486,8 +725,10 @@ public class MainActivity extends Activity {
 
     private void showSettingsMenu() {
         String[] items = new String[]{
-                t("হোম / রিলোড", "Home / Reload"),
-                t("রিফ্রেশ করুন", "Refresh Page"),
+                t("হোম / লাইভ রিফ্রেশ", "Home / Live Reload"),
+                t("রিফ্রেশ (সর্বশেষ আপডেট)", "Refresh (Latest Updates)"),
+                (prefs.isAutoSyncEnabled() ? "✓ " : "○ ") + t("অটো-সিঙ্ক ওয়েবসাইট আপডেট", "Auto-Sync Website Updates"),
+                t("অ্যাপ ও মিরর আপডেট চেক করুন (v" + CURRENT_VERSION_NAME + ")", "Check App & Mirror Updates (v" + CURRENT_VERSION_NAME + ")"),
                 t("মিরর ও কাস্টম URL", "Mirrors & Custom URL"),
                 t("দ্রুত সেকশন (Movies / Search / My List)", "Quick Sections (Movies / Search / My List)"),
                 t("ভাষা: বাংলা → English", "Language: English → বাংলা"),
@@ -513,46 +754,57 @@ public class MainActivity extends Activity {
                             reloadCurrent();
                             break;
                         case 2:
-                            showMirrorDialog();
+                            boolean nextSync = !prefs.isAutoSyncEnabled();
+                            prefs.setAutoSyncEnabled(nextSync);
+                            toast(nextSync
+                                    ? t("অটো-সিঙ্ক চালু হয়েছে", "Auto-sync enabled")
+                                    : t("অটো-সিঙ্ক বন্ধ হয়েছে", "Auto-sync disabled"));
                             break;
                         case 3:
-                            showQuickSectionsDialog();
+                            syncRemoteConfig(true);
+                            checkAppUpdate(true);
                             break;
                         case 4:
+                            showMirrorDialog();
+                            break;
+                        case 5:
+                            showQuickSectionsDialog();
+                            break;
+                        case 6:
                             prefs.setLang(prefs.isBangla() ? "en" : "bn");
                             applyLocalizedTexts();
                             toast(t("ভাষা পরিবর্তন হয়েছে: বাংলা", "Language switched to English"));
                             break;
-                        case 5:
+                        case 7:
                             boolean nextGuard = !prefs.isPopupGuardEnabled();
                             prefs.setPopupGuardEnabled(nextGuard);
                             toast(nextGuard
                                     ? t("পপআপ গার্ড চালু হয়েছে", "Popup Guard enabled")
                                     : t("পপআপ গার্ড বন্ধ হয়েছে", "Popup Guard disabled"));
                             break;
-                        case 6:
+                        case 8:
                             prefs.setDesktopMode(!prefs.isDesktopMode());
                             applyUserAgent();
                             reloadCurrent();
                             break;
-                        case 7:
+                        case 9:
                             prefs.setToolbarVisible(!prefs.isToolbarVisible());
                             applyToolbarVisibility();
                             break;
-                        case 8:
+                        case 10:
                             openExternal(getCurrentUrlOrActive());
                             break;
-                        case 9:
+                        case 11:
                             shareLink(getCurrentUrlOrActive());
                             break;
-                        case 10:
+                        case 12:
                             webView.clearCache(true);
                             CookieManager.getInstance().removeAllCookies(null);
                             CookieManager.getInstance().flush();
                             toast(t("ক্যাশ পরিষ্কার হয়েছে", "Cache and cookies cleared"));
                             reloadCurrent();
                             break;
-                        case 11:
+                        case 13:
                             showRemoveMirrorDialog();
                             break;
                     }
@@ -715,6 +967,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
+        lastPausedMs = System.currentTimeMillis();
         super.onPause();
         webView.onPause();
     }
@@ -723,6 +976,15 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         webView.onResume();
+        // Automatically pull fresh website updates when returning after 10+ minutes away
+        if (prefs.isAutoSyncEnabled()
+                && customVideoView == null
+                && lastPausedMs > 0L
+                && (System.currentTimeMillis() - lastPausedMs) >= AUTO_SYNC_INTERVAL_MS) {
+            reloadCurrent();
+            syncRemoteConfig(false);
+            checkAppUpdate(false);
+        }
     }
 
     @Override
