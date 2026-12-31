@@ -59,8 +59,8 @@ import java.util.Map;
  * popup/redirect guard, and strict SSL handling.
  */
 public class MainActivity extends Activity {
-    private static final int CURRENT_VERSION_CODE = 4;
-    private static final String CURRENT_VERSION_NAME = "1.2.0";
+    private static final int CURRENT_VERSION_CODE = 5;
+    private static final String CURRENT_VERSION_NAME = "1.2.1";
     private static final String REMOTE_CONFIG_URL = "https://mahamud-bd.github.io/NetOut-App/config.json";
     private static final String LATEST_RELEASE_API = "https://api.github.com/repos/Mahamud-bd/NetOut-App/releases/latest";
     private static final long AUTO_SYNC_INTERVAL_MS = 10L * 60L * 1000L;
@@ -70,7 +70,7 @@ public class MainActivity extends Activity {
             "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
 
     private PrefsManager prefs;
-    private String defaultUserAgent;
+    private String mobileUserAgent;
 
     private LinearLayout toolbar;
     private View toolbarDivider;
@@ -269,7 +269,7 @@ public class MainActivity extends Activity {
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
 
         WebSettings settings = webView.getSettings();
-        defaultUserAgent = settings.getUserAgentString();
+        mobileUserAgent = buildStandardMobileUa(settings.getUserAgentString());
 
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -670,7 +670,20 @@ public class MainActivity extends Activity {
 
     private void applyUserAgent() {
         WebSettings settings = webView.getSettings();
-        settings.setUserAgentString(prefs.isDesktopMode() ? DESKTOP_UA : defaultUserAgent);
+        settings.setUserAgentString(prefs.isDesktopMode() ? DESKTOP_UA : mobileUserAgent);
+    }
+
+    /**
+     * Removes WebView-only tokens ("; wv" and "Version/X.X") from the device's real
+     * User-Agent string so sites do not show "embedded browser / open in Chrome" banners.
+     */
+    static String buildStandardMobileUa(String rawUa) {
+        if (rawUa == null || rawUa.isEmpty()) return rawUa;
+        return rawUa
+                .replaceAll(";\\s*wv\\b", "")
+                .replaceAll("\\s*Version/\\d+(?:\\.\\d+)*", "")
+                .replaceAll("\\s{2,}", " ")
+                .trim();
     }
 
     private void applyLocalizedTexts() {

@@ -39,23 +39,23 @@ jobs:
         run: gradle :app:assembleDebug --stacktrace
 
       - name: Rename APK for release
-        run: cp app/build/outputs/apk/debug/app-debug.apk ../NetOut-Movie-App-v1.2.0.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk ../NetOut-Movie-App-v1.2.1.apk
 
       - name: Upload NetOut APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: NetOut-Movie-App-v1.2.0
-          path: NetOut-Movie-App-v1.2.0.apk
+          name: NetOut-Movie-App-v1.2.1
+          path: NetOut-Movie-App-v1.2.1.apk
 
-      - name: Publish APK to GitHub Release v1.2.0
+      - name: Publish APK to GitHub Release v1.2.1
         working-directory: .
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view v1.2.0 >/dev/null 2>&1; then
-            gh release upload v1.2.0 NetOut-Movie-App-v1.2.0.apk --clobber
+          if gh release view v1.2.1 >/dev/null 2>&1; then
+            gh release upload v1.2.1 NetOut-Movie-App-v1.2.1.apk --clobber
           else
-            gh release create v1.2.0 NetOut-Movie-App-v1.2.0.apk \
-              --title "NetOut Movie App v1.2.0 — Auto-Sync & Native App Experience" \
-              --notes "All live website updates from netout-app.pages.dev arrive automatically with cache-fresh auto-sync on launch/resume, remote mirror config sync (config.json), built-in APK update checker, Android adaptive icons, home-screen shortcuts (Movies/Search/My List), deep links, keep-screen-on fullscreen video, and persistent draggable floating menu."
+            gh release create v1.2.1 NetOut-Movie-App-v1.2.1.apk \
+              --title "NetOut Movie App v1.2.1 — Direct App Launch (No Chrome Prompt)" \
+              --notes "Removes Android WebView markers (; wv and Version/X.X) from the WebView User-Agent so netout-app.pages.dev opens directly inside the app without showing the 'Open Netout in Chrome' popup."
           fi

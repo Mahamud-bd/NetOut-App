@@ -1,5 +1,5 @@
 {
-  "version": "1.2.0",
+  "version": "1.2.1",
   "primaryUrl": "https://netout-app.pages.dev",
   "mirrors": [
     { "name": "NetOut Primary", "url": "https://netout-app.pages.dev" },
